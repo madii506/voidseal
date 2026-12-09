@@ -383,3 +383,26 @@ main,header{position:relative;z-index:2}
 }
 @keyframes flowv{from{top:0;opacity:0}15%{opacity:1}85%{opacity:1}to{top:calc(100% - 6px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.fissure path{stroke-dashoffset:0}.tl-axis{transform:none}.tl-dot,.tl-lab{opacity:1;transform:none}}
+
+/* ===== round 3 ===== */
+/* redaction bars wipe off every headline word */
+[data-words] .w{position:relative}
+[data-words] .w::after{content:'';position:absolute;left:0;right:0;top:.14em;bottom:.02em;background:#e9e5dc;transform-origin:100% 50%;transform:scaleX(1);transition:transform .75s cubic-bezier(.75,0,.2,1);transition-delay:var(--d,0ms)}
+[data-words].in .w::after{transform:scaleX(0)}
+.h-xl .it .w::after{background:#ff3e32}
+/* spine crack grows with scroll */
+#spine{position:fixed;left:14px;top:0;width:22px;height:100vh;z-index:3;pointer-events:none;overflow:visible}
+#spine path{fill:none;stroke-width:1.2;vector-effect:non-scaling-stroke}
+#spine .bg{stroke:#141312}
+#spine .fg{stroke:#ff3e32aa}
+#spine circle{fill:#ff3e32}
+/* ekg */
+#ekg{display:block;width:100%;height:70px;position:relative;z-index:2}
+/* rift */
+.rift{position:relative;height:190vh}
+.rift-in{position:sticky;top:0;height:100vh;overflow:hidden}
+#riftCv{width:100%;height:100%;display:block}
+.end{margin-top:0}
+@media (max-width:1000px){#spine{display:none}#ekg{height:54px}.rift{height:150vh}}
+@media (max-width:620px){.hud .brb{display:none}.hud .blb{right:36px;overflow:hidden;text-overflow:ellipsis}}
+@media (prefers-reduced-motion:reduce){[data-words] .w::after{display:none}}
