@@ -85,6 +85,11 @@ class Mask {
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#000'; c.fillRect(0, 0, this.cv.width, this.cv.height);
     c.globalAlpha = this.o.alpha; c.drawImage(this.base, 0, 0);
+    if (!RM && this.o.glitch !== false) {
+      if (!this.gNext) this.gNext = now + 2200 + Math.random() * 3000;
+      if (now > this.gNext) { this.gUntil = now + 140 + Math.random() * 170; this.gNext = now + 3000 + Math.random() * 5000; this.gBands = Array.from({ length: 1 + (Math.random() * 3 | 0) }, () => ({ y: Math.random() * this.cv.height * .92, h: this.cv.height * (.012 + Math.random() * .05), dx: (Math.random() - .5) * this.cv.width * .09 })); }
+      if (now < (this.gUntil || 0)) for (const g of this.gBands) { c.fillStyle = '#000'; c.fillRect(0, g.y, this.cv.width, g.h); c.drawImage(this.base, 0, g.y, this.cv.width, g.h, g.dx, g.y, this.cv.width, g.h); c.fillStyle = 'rgba(255,62,50,.6)'; c.fillRect(0, g.y, this.cv.width, Math.max(1, this.dpr)); }
+    }
     if (!RM) {
       // a slow light band sweeping down the face
       const H = this.cv.height, y = ((t * .16) % 1.4 - .2) * H, bh = H * .12;
@@ -106,46 +111,53 @@ class Mask {
   }
 }
 
-/* ---------- intro: hash rain gathers into the mask, then it cracks ---------- */
-function intro(data, done) {
+/* ---------- intro: a heartbeat, glyphs spiral into the void, the mask forms where it lives, tears, cracks ---------- */
+function intro(hero, done) {
   const box = $('#intro'), cv = $('#introCv');
-  const forced = /[?&]intro/.test(location.search);
+  const forced = /[?&]intro/.test(location.search), skipQ = /[?&]nointro/.test(location.search);
   let seen = false; try { seen = sessionStorage.getItem('void:intro') === '1'; } catch (e) { }
-  if (RM || (seen && !forced)) { box.remove(); done(); return; }
+  if (RM || skipQ || (seen && !forced)) { box.remove(); done(); return; }
   try { sessionStorage.setItem('void:intro', '1'); } catch (e) { }
-  document.body.classList.add('lock');
+  document.body.classList.add('lock'); scrollTo(0, 0);
   const ctx = cv.getContext('2d'); const dpr = Math.min(devicePixelRatio || 1, MOBILE ? 1.25 : 1.75);
-  const W = cv.width = innerWidth * dpr | 0, H = cv.height = innerHeight * dpr | 0;
-  const m = new Mask(document.createElement('canvas'), data, { cursor: false });
-  const fill = MOBILE ? .78 : .82;
-  const fs = Math.min((W * fill) / (m.cols * .6), (H * fill) / (m.rows * 1.18)); const cw = fs * .6, ch = fs * 1.18;
-  const ox = (W - m.cols * cw) / 2, oy = (H - m.rows * ch) / 2;
-  const step = MOBILE ? 2 : 1;
-  const parts = m.cells.filter((x, i) => x.red || i % step === 0).map(x => ({ x, tx: ox + x.c * cw, ty: oy + x.r * ch, sx: Math.random() * W, sy: -Math.random() * H * .9 - 20, del: (x.r / m.rows) * .55 + Math.random() * .25 }));
-  const pal = m.pal; const font = `500 ${fs.toFixed(2)}px PM, ui-monospace, monospace`;
-  const T0 = performance.now(); let end = false;
-  const ease = k => 1 - Math.pow(1 - k, 4);
-  const finish = () => { if (end) return; end = true; box.classList.add('out'); document.body.classList.remove('lock'); done(); setTimeout(() => box.remove(), 800); };
+  const W = cv.width = innerWidth * dpr | 0, H = cv.height = innerHeight * dpr | 0; const cx = W / 2, cy = H / 2;
+  const r = hero.cv.getBoundingClientRect(); const k = dpr / hero.dpr;
+  const tx0 = r.left * dpr + hero.ox * k, ty0 = r.top * dpr + hero.oy * k, cw = hero.cw * k, ch = hero.ch * k, fs = hero.fs * k;
+  const font = `500 ${fs.toFixed(2)}px PM, ui-monospace, monospace`; const step = MOBILE ? 2 : 1;
+  const parts = hero.cells.filter((x, i) => !x.red && i % step === 0).map(x => ({ x, a: Math.random() * Math.PI * 2, R: Math.max(W, H) * (.55 + Math.random() * .55), spin: 1.4 + Math.random() * 1.9, tx: tx0 + x.c * cw, ty: ty0 + x.r * ch, d: Math.random() }));
+  const ring = Math.min(W, H) * .15; const T0 = performance.now(); let end = false, shake = 0;
+  const finish = () => { if (end) return; end = true; box.classList.add('out'); document.body.classList.remove('lock'); done(); setTimeout(() => box.remove(), 900); };
   $('.skip', box).addEventListener('click', finish); addEventListener('keydown', finish, { once: true });
-  const draw = (now) => {
-    if (end) return;
-    const t = (now - T0) / 1000;
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.font = font; ctx.textBaseline = 'top';
-    const fly = Math.min(1, Math.max(0, (t - .25) / 1.75));
-    for (const p of parts) {
-      if (p.x.red) continue;
-      const k = Math.min(1, Math.max(0, (fly - p.del * .5) / .55)); const e = ease(k);
-      const x = p.sx + (p.tx - p.sx) * e, y = p.sy + (p.ty - p.sy) * e + (1 - e) * (t * 260 * dpr % (H * 1.2));
-      const lit = k >= 1 ? pal[p.x.b] : pal[Math.max(2, Math.min(9, (p.x.b * .6 + 3) | 0))];
-      ctx.fillStyle = lit; ctx.fillText(k >= 1 ? p.x.ch : HEXC[Math.random() * 16 | 0], x, y);
+  const io = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const eio = q => q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
+  const draw = now => {
+    if (end) return; const t = (now - T0) / 1000;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (shake > .5) { ctx.setTransform(1, 0, 0, 1, (Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .85; }
+    const vort = io(t, .5, 2.2), settle = io(t, 2.05, 3.3);
+    if (settle < 1) {
+      const beat = t < 1.3 ? Math.max(0, Math.sin(t * 8.5)) ** 8 : 0;
+      ctx.globalAlpha = 1 - settle; ctx.fillStyle = '#ff3e32'; ctx.beginPath(); ctx.arc(cx, cy, (2.5 + beat * 6) * dpr, 0, 7); ctx.fill();
+      const ra = io(t, .25, 1.15); ctx.strokeStyle = '#34322e'; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(cx, cy, ring * (1 + beat * .04), -Math.PI / 2, -Math.PI / 2 + ra * Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
     }
-    // the crack opens top to bottom
-    const crack = Math.max(0, (t - 2.05) / .75);
-    if (crack > 0) {
-      const n = Math.min(m.reds.length, Math.floor(crack * m.reds.length));
-      for (let i = 0; i < n; i++) { const x = m.reds[i]; const X = ox + x.c * cw, Y = oy + x.r * ch; ctx.fillStyle = '#000'; ctx.fillRect(X - 1, Y, cw + 2, ch); ctx.fillStyle = i > n - 6 ? '#fff' : '#ff3e32'; ctx.fillText('VOID'[i % 4], X, Y); }
+    ctx.font = font; ctx.textBaseline = 'top';
+    if (t > .5) for (const p of parts) {
+      const v = Math.min(1, vort * (1.18 - p.d * .3)); const rr = p.R * (1 - v) + ring * (.25 + p.d * .5) * v;
+      const ang = p.a + v * p.spin * Math.PI * 2 + t * .7;
+      const sx = cx + Math.cos(ang) * rr, sy = cy + Math.sin(ang) * rr * .85;
+      const e = eio(Math.min(1, Math.max(0, settle * 1.3 - p.d * .3)));
+      const X = sx + (p.tx - sx) * e, Y = sy + (p.ty - sy) * e;
+      ctx.fillStyle = hero.pal[e >= 1 ? p.x.b : Math.max(1, Math.min(9, (1 + v * 6) | 0))];
+      ctx.fillText(e >= 1 ? p.x.ch : HEXC[(Math.random() * 16) | 0], X, Y);
     }
-    if (t > 3.35) { finish(); return; }
+    if (t > 3.32 && t < 3.72) {
+      const n = 2 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) { const y = (ty0 + Math.random() * hero.rows * ch) | 0, h = Math.max(1, ch * (1 + Math.random() * 4) | 0), dx = ((Math.random() - .5) * 70 * dpr) | 0; const img = ctx.getImageData(0, y, W, h); ctx.fillStyle = '#000'; ctx.fillRect(0, y, W, h); ctx.putImageData(img, dx, y); ctx.fillStyle = 'rgba(255,62,50,.65)'; ctx.fillRect(0, y, W, Math.max(1, dpr)); }
+      if (shake < 1) shake = 16 * dpr;
+    }
+    const cr = io(t, 3.5, 4.2);
+    if (cr > 0) { const n = Math.floor(cr * hero.reds.length); for (let i = 0; i < n; i++) { const x = hero.reds[i]; const X = tx0 + x.c * cw, Y = ty0 + x.r * ch; ctx.fillStyle = '#000'; ctx.fillRect(X - 1, Y, cw + 2, ch); ctx.fillStyle = i > n - 5 ? '#fff' : '#ff3e32'; ctx.fillText('VOID'[i % 4], X, Y); } }
+    if (t > 4.55) { finish(); return; }
     requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
@@ -168,7 +180,7 @@ function decrypt(el) {
 }
 function observe() {
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const el = e.target; el.classList.add('in'); if (el.hasAttribute('data-decrypt')) decrypt(el); io.unobserve(el); } }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });
-  for (const el of $$('.rv,[data-words],[data-decrypt]')) if (!el.closest('.hero')) io.observe(el);
+  for (const el of $$('.rv,[data-words],[data-decrypt],.fissure')) if (!el.closest('.hero')) io.observe(el);
 }
 function heroIn() {
   const els = $$('.hero [data-words], .hero .rv, .hero [data-decrypt]');
@@ -265,6 +277,8 @@ async function lab() {
   $('#labFlip').addEventListener('click', () => { const i = Math.random() * 64 | 0; cur[i] = cur[i] ^ (1 << (Math.random() * 8 | 0)); update(); });
   $('#labReset').addEventListener('click', () => { cur = orig.slice(); update(); });
   paint(sealed);
+  let last = performance.now(); grid.addEventListener('pointerdown', () => last = performance.now()); $('#labFlip').addEventListener('click', () => last = performance.now());
+  if (!RM) setInterval(() => { if (!vis() || !$('#lab').classList.contains('in') || performance.now() - last < 7000) return; if (cur.some((b, i) => b !== orig[i])) cur = orig.slice(); else { const i = Math.random() * 64 | 0; cur[i] = cur[i] ^ (1 << (Math.random() * 8 | 0)); } update(); }, 2600);
 }
 
 /* ---------- 03: the watch list ---------- */
@@ -272,8 +286,8 @@ let BOARD = null, FILTER = 'all';
 async function board() {
   const rowsEl = $('#boardRows'), upd = $('#boardUpd');
   try {
-    const b = await api('/api/board', 40000); const first = !BOARD; BOARD = b; upd.textContent = 'read from mainnet at slot ' + fmt(b.slot);
-    renderBoard(first); stats();
+    const b = await api('/api/board', 40000); const first = !BOARD; BOARD = b; upd.textContent = 'mainnet · slot ' + fmt(b.slot);
+    renderBoard(first); stats(); buildKeys(); buildTimeline();
   } catch (e) { upd.textContent = 'the chain did not answer: ' + e.message; if (!BOARD) rowsEl.innerHTML = `<div class="row err"><span>${esc(e.message)}</span></div>`; }
 }
 function renderBoard(enter) {
@@ -300,7 +314,7 @@ function stats() {
 }
 async function slotLoop() {
   const el = $('#stSlot');
-  const go = async () => { if (vis()) { try { const s = await api('/api/slot', 8000); countTo(el, s.slot, 1200); } catch (e) { } } setTimeout(go, 5000); };
+  const go = async () => { if (vis()) { try { const s = await api('/api/slot', 8000); countTo(el, s.slot, 1200); const hs = $('#hudSlot'); if (hs) hs.textContent = 'SLOT ' + fmt(s.slot); } catch (e) { } } setTimeout(go, 5000); };
   go();
 }
 
@@ -351,7 +365,7 @@ async function check(id) {
 }
 function renderMine() {
   const el = $('#mineRows'); const m = seals.all(); const ids = Object.keys(m);
-  if (!ids.length) { el.innerHTML = `<p class="empty mono">No seals yet. Check a program and press Seal.</p>`; return; }
+  if (!ids.length) { el.innerHTML = `<p class="empty mono">None yet.</p>`; return; }
   el.innerHTML = ids.map(id => { const s = m[id]; const st = s.status === 'void' ? `<span class="bad-t">VOID</span>` : s.status === 'key' ? `<span class="bad-t">KEY CHANGED</span>` : `<span class="ok-t">INTACT</span>`;
     return `<div class="mrow"><div><b>${esc(s.name || short(id, 6))}</b><small>${esc(id)} · sealed ${dstr(s.sealedAt)} · ${esc(s.hash.slice(0, 16))}…</small></div>${st}<div><button type="button" data-open="${id}">Open</button><button type="button" data-del="${id}">Remove</button></div></div>`; }).join('');
 }
@@ -399,14 +413,135 @@ function apiUI() {
   });
 }
 
+/* ---------- hash trail behind the pointer ---------- */
+function trail() {
+  const cv = $('#trail'); if (!cv) return; if (RM || !matchMedia('(pointer:fine)').matches) { cv.remove(); return; }
+  const c = cv.getContext('2d'); const dpr = Math.min(devicePixelRatio || 1, 2); let W, H;
+  const size = () => { W = cv.width = innerWidth * dpr | 0; H = cv.height = innerHeight * dpr | 0; }; size(); addEventListener('resize', size);
+  const P = []; let lx = -1, ly = -1, on = false;
+  const loop = now => { c.clearRect(0, 0, W, H); c.font = `500 ${11 * dpr}px PM, monospace`; c.textBaseline = 'middle'; c.textAlign = 'center';
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i], a = 1 - (now - p.t) / 950; if (a <= 0) { P.splice(i, 1); continue; } c.globalAlpha = a * (p.red ? 1 : .5); c.fillStyle = p.red ? '#ff3e32' : '#e6e3dc'; c.fillText(p.ch, p.x, p.y + (1 - a) * 12 * dpr); }
+    c.globalAlpha = 1; if (P.length) requestAnimationFrame(loop); else { on = false; c.clearRect(0, 0, W, H); } };
+  addEventListener('pointermove', e => { const x = e.clientX * dpr, y = e.clientY * dpr; if (lx < 0) { lx = x; ly = y; return; } const d = Math.hypot(x - lx, y - ly), st = 15 * dpr; if (d < st) return;
+    const n = Math.min(5, d / st | 0); for (let i = 1; i <= n; i++) P.push({ x: lx + (x - lx) * i / n, y: ly + (y - ly) * i / n, t: performance.now(), ch: HEXC[Math.random() * 16 | 0], red: Math.random() < .07 });
+    lx = x; ly = y; if (P.length > 160) P.splice(0, P.length - 160); if (!on) { on = true; requestAnimationFrame(loop); } }, { passive: true });
+}
+
+/* ---------- HUD clock ---------- */
+function hud() { const el = $('#hudClock'); if (!el) return; const tick = () => { el.textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }; tick(); setInterval(tick, 1000); }
+
+function scrambleTo(el, s, ms = 700) { const t0 = performance.now(); const step = now => { const k = Math.min(1, (now - t0) / ms); el.textContent = [...s].map((c, i) => i / s.length < k ? c : HEXC[Math.random() * 16 | 0]).join(''); if (k < 1 && !RM) requestAnimationFrame(step); else el.textContent = s; }; requestAnimationFrame(step); }
+
+/* ---------- 02: anatomy, filled from a live read of Jupiter v6 ---------- */
+function anatomy() {
+  const el = $('#anat'); if (!el) return; let started = false;
+  const io = new IntersectionObserver(async es => {
+    if (!es[0].isIntersecting || started) return; started = true; io.disconnect();
+    const nodes = $$('.an-node', el); let i = 0;
+    if (!RM) setInterval(() => { if (!vis()) return; nodes.forEach((n, k) => n.classList.toggle('hot', k === i)); i = (i + 1) % (nodes.length + 2); }, 620);
+    try {
+      const p = await api('/api/seal?program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', 45000);
+      $('#anProg').textContent = short(p.program, 5);
+      $('#anPd').textContent = 'slot ' + fmt(p.lastDeploySlot) + ' · key ' + short(p.authority, 4);
+      $('#anBytes').innerHTML = '<b>7f 45 4c 46</b> 02 01 01 00<br>elf header, then code'; // every sBPF program starts with this ELF header
+      $('#anSize').textContent = kb(p.size) + ' of code';
+      scrambleTo($('#anH'), p.hash || '—', 1100); $('#anSealT').textContent = 'SEALED';
+    } catch (e) { $('#anH').textContent = 'chain busy'; }
+  }, { threshold: .2 });
+  io.observe(el);
+}
+
+/* ---------- 03: who holds the keys (live from the watch list) ---------- */
+let KEYS = null;
+function buildKeys() {
+  if (!BOARD) return; const cv = $('#keysCv'), tip = $('#keysTip'); if (!cv) return;
+  const ok = BOARD.programs.filter(p => !p.error); const groups = {}; const frozen = [];
+  for (const p of ok) { if (p.upgradeable && p.authority) (groups[p.authority] = groups[p.authority] || []).push(p); else frozen.push(p); }
+  const keys = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+  const np = keys.reduce((s, k) => s + k[1].length, 0);
+  $('#keysCap').textContent = `${keys.length} keys can rewrite ${np} programs`;
+  if (KEYS) { KEYS.keys = keys; KEYS.frozen = frozen; KEYS.layout(); return; }
+  const G = KEYS = { keys, frozen, on: false, hover: null, nodes: [] }; const ctx = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, narrow = false;
+  G.layout = () => {
+    const r = cv.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = r.width * dpr | 0; H = cv.height = r.height * dpr | 0; narrow = r.width < 720;
+    const n = G.keys.length; const ccx = W * (narrow ? .5 : .43), ccy = H * (narrow ? .42 : .5), RX = W * (narrow ? .3 : .29), RY = H * (narrow ? .28 : .32);
+    G.nodes = G.keys.map(([k, ps], i) => { const a = -Math.PI / 2 + (i + .5) / n * Math.PI * 2; return { k, ps, x: ccx + Math.cos(a) * RX, y: ccy + Math.sin(a) * RY, r: (5 + ps.length * 2) * dpr, ph: i * 1.7 }; });
+    G.center = { x: ccx, y: ccy, rx: RX, ry: RY }; G.fz = { x: narrow ? W * .5 : W * .87, y: narrow ? H * .9 : H * .5, ps: G.frozen };
+  };
+  G.layout(); addEventListener('resize', () => G.layout());
+  const pick = e => {
+    const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr; let hit = null;
+    for (const n of G.nodes) if (Math.hypot(x - n.x, y - n.y) < n.r + 34 * dpr) hit = n;
+    G.hover = hit;
+    if (hit) { tip.hidden = false; tip.innerHTML = `<b>KEY ${esc(short(hit.k, 6))}</b>can rewrite ${hit.ps.map(p => esc(p.name)).join(', ')}`; tip.style.left = Math.max(8, Math.min(r.width - 290, e.clientX - r.left + 16)) + 'px'; tip.style.top = (e.clientY - r.top + 16) + 'px'; }
+    else tip.hidden = true;
+  };
+  cv.addEventListener('pointermove', pick); cv.addEventListener('pointerdown', pick);
+  cv.addEventListener('pointerleave', () => { G.hover = null; tip.hidden = true; });
+  const draw = now => {
+    if (!G.on) return; requestAnimationFrame(draw); if (!vis() || !W) return; const t = now / 1000;
+    ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'middle';
+    // the ring the keys sit on, and the void in the middle
+    ctx.strokeStyle = '#161614'; ctx.lineWidth = dpr; ctx.setLineDash([3 * dpr, 6 * dpr]); ctx.beginPath(); ctx.ellipse(G.center.x, G.center.y, G.center.rx, G.center.ry, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const vr = 18 * dpr * (1 + Math.sin(t * 1.3) * .06); ctx.fillStyle = '#000'; ctx.strokeStyle = '#2c2b28'; ctx.beginPath(); ctx.arc(G.center.x, G.center.y, vr, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.font = `500 ${9.5 * dpr}px PM, monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#3a3834'; ctx.fillText('VOID', G.center.x, G.center.y);
+    for (const n of G.nodes) {
+      const hot = G.hover === n, dim = G.hover && !hot; const orb = (narrow ? 38 : 50) * dpr + n.ps.length * 7 * dpr;
+      ctx.strokeStyle = hot ? '#ff3e3233' : '#100f0e'; ctx.beginPath(); ctx.moveTo(G.center.x, G.center.y); ctx.lineTo(n.x, n.y); ctx.stroke();
+      n.ps.forEach((p, j) => {
+        const a = j / n.ps.length * Math.PI * 2 + t * .12 + n.ph; const px = n.x + Math.cos(a) * orb, py = n.y + Math.sin(a) * orb * .8;
+        ctx.strokeStyle = hot ? '#ff3e3299' : dim ? '#141312' : '#2a2926'; ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(px, py); ctx.stroke();
+        const f = (t * .45 + j * .23 + n.ph) % 1; ctx.fillStyle = dim ? '#3a1210' : '#ff3e32'; ctx.fillRect(n.x + (px - n.x) * f - 1.5 * dpr, n.y + (py - n.y) * f - 1.5 * dpr, 3 * dpr, 3 * dpr);
+        ctx.fillStyle = dim ? '#3a3834' : '#f3f1ec'; ctx.fillRect(px - 3 * dpr, py - 3 * dpr, 6 * dpr, 6 * dpr);
+        if (!narrow || hot) { ctx.font = `500 ${10.5 * dpr}px PM, monospace`; const right = Math.cos(a) >= 0; ctx.textAlign = right ? 'left' : 'right'; ctx.fillStyle = dim ? '#3a3834' : '#bdb8ae'; ctx.fillText(p.name, px + (right ? 10 : -10) * dpr, py); }
+      });
+      const br = n.r * (1 + Math.sin(t * 2.2 + n.ph) * .1);
+      ctx.fillStyle = dim ? '#4a1612' : '#ff3e32'; ctx.beginPath(); ctx.arc(n.x, n.y, br, 0, 7); ctx.fill();
+      ctx.strokeStyle = dim ? '#2a0f0d' : '#ff3e3244'; ctx.beginPath(); ctx.arc(n.x, n.y, br + 6 * dpr + Math.sin(t * 2.2 + n.ph) * 2 * dpr, 0, 7); ctx.stroke();
+      if (!narrow || hot) { ctx.font = `500 ${9.5 * dpr}px PM, monospace`; ctx.textAlign = 'center'; ctx.fillStyle = dim ? '#3a1210' : '#ff8a80'; ctx.fillText('KEY ' + short(n.k, 4), n.x, n.y + br + 14 * dpr); }
+    }
+    // frozen: no key, nothing can reach them
+    const fz = G.fz; ctx.font = `500 ${9.5 * dpr}px PM, monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#6f6b64'; ctx.fillText('FROZEN · NO KEY', fz.x, fz.y - (narrow ? 34 : 70) * dpr);
+    fz.ps.forEach((p, j) => {
+      const cols = narrow ? fz.ps.length : 1; const px = narrow ? fz.x + (j - (fz.ps.length - 1) / 2) * 92 * dpr : fz.x, py = narrow ? fz.y : fz.y - 40 * dpr + j * 34 * dpr;
+      ctx.strokeStyle = '#d9d4c9'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(px, py, 5 * dpr, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#8a867e'; ctx.textAlign = narrow ? 'center' : 'left'; ctx.fillText(p.name, narrow ? px : px + 12 * dpr, narrow ? py + 16 * dpr : py);
+    });
+  };
+  new IntersectionObserver(es => es.forEach(e => { const was = G.on; G.on = e.isIntersecting; if (G.on && !was) { G.layout(); requestAnimationFrame(draw); } })).observe(cv);
+}
+
+/* ---------- 04: last rewritten, on a log time axis ---------- */
+function buildTimeline() {
+  if (!BOARD) return; const dots = $('#tlDots'), ticks = $('#tlTicks'); if (!dots) return;
+  const now = Date.now() / 1000; const ok = BOARD.programs.filter(p => !p.error && p.lastDeployTime);
+  if (!ok.length) return;
+  const ages = ok.map(p => Math.max(3600, now - p.lastDeployTime));
+  const minL = Math.log(3600), maxL = Math.log(Math.max(86400 * 400, ...ages) * 1.25);
+  const X = a => 3 + (Math.log(Math.max(3600, a)) - minL) / (maxL - minL) * 92;
+  ticks.innerHTML = [[3600, '1 h'], [86400, '1 d'], [604800, '1 w'], [2592000, '1 mo'], [15552000, '6 mo'], [31536000, '1 y'], [63072000, '2 y'], [94608000, '3 y']].filter(([a]) => Math.log(a) < maxL).map(([a, l]) => `<div class="tl-tick" style="left:${X(a)}%"><span>${l}</span></div>`).join('');
+  const sorted = ok.map((p, i) => ({ p, x: X(ages[i]) })).sort((a, b) => a.x - b.x); const lv = [[], []];
+  dots.innerHTML = sorted.map((o, i) => {
+    const up = i % 2 === 0, side = up ? 0 : 1; let level = 0;
+    while (level < 3 && lv[side].some(([x, l]) => l === level && Math.abs(x - o.x) < 13)) level++;
+    lv[side].push([o.x, level]); const off = 30 + level * 36; const top = up ? 150 - off - 32 : 150 + off;
+    const cls = o.p.upgradeable ? 'up' : 'fr';
+    return `<span class="tl-dot ${cls}" style="left:${o.x}%;transition-delay:${(.35 + i * .06).toFixed(2)}s;--h:${off - 8}px;--t:${up ? -(off - 2) : 8}px"></span><span class="tl-lab ${cls}" style="left:${o.x}%;top:${top}px;transition-delay:${(.6 + i * .06).toFixed(2)}s"><b>${esc(o.p.name)}</b>${ago(o.p.lastDeployTime)}</span>`;
+  }).join('');
+}
+
 /* ---------- boot ---------- */
 async function boot() {
-  splitWords(); chrome(); rain(); observe(); band(); swapDemo(); lab(); checkUI(); apiUI();
+  splitWords(); chrome(); rain(); trail(); observe(); band(); swapDemo(); lab(); checkUI(); apiUI(); anatomy(); hud();
   board(); setInterval(() => vis() && board(), 60000); slotLoop();
   let data = null; try { data = await (await fetch('/assets/data/mask.json')).json(); } catch (e) { }
-  const startHero = () => { heroIn(); if (data) { const m = new Mask($('#maskCv'), data, { fill: .94 }); m.start(); const end = new Mask($('#endCv'), data, { fill: .9, alpha: .55, cursor: false, flicker: 10 }); const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? end.start() : end.stop())); io.observe($('#endCv')); } };
-  if (data) { if (document.fonts && document.fonts.load) { try { await document.fonts.load('500 12px PM'); } catch (e) { } } intro(data, startHero); }
-  else { const b = $('#intro'); if (b) b.remove(); startHero(); }
+  if (document.fonts && document.fonts.load) { try { await document.fonts.load('500 12px PM'); } catch (e) { } }
+  if (data) {
+    const hero = new Mask($('#maskCv'), data, { fill: .94 }); hero.start();
+    const end = new Mask($('#endCv'), data, { fill: .9, alpha: .55, cursor: false, flicker: 10 });
+    new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? end.start() : end.stop())).observe($('#endCv'));
+    intro(hero, () => { heroIn(); $('.hero-art').classList.add('scan'); });
+  } else { const b = $('#intro'); if (b) b.remove(); heroIn(); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
