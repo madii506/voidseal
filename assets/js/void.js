@@ -167,7 +167,7 @@ function intro(hero, done) {
 function splitWords() {
   for (const el of $$('[data-words]')) {
     const words = el.textContent.trim().split(/\s+/);
-    el.innerHTML = words.map((w, i) => `<span class="w"><span style="transition-delay:${i * 70}ms">${esc(w)}</span></span>`).join(' ');
+    el.innerHTML = words.map((w, i) => `<span class="w" style="--d:${i * 90}ms"><span style="transition-delay:${i * 90 + 260}ms">${esc(w)}</span></span>`).join(' ');
   }
 }
 function decrypt(el) {
@@ -288,6 +288,8 @@ async function board() {
   try {
     const b = await api('/api/board', 40000); const first = !BOARD; BOARD = b; upd.textContent = 'mainnet · slot ' + fmt(b.slot);
     renderBoard(first); stats(); buildKeys(); buildTimeline();
+    const lr = b.programs.filter(p => p.lastDeployTime).sort((x, y) => y.lastDeployTime - x.lastDeployTime)[0];
+    const hl = $('#hudLast'); if (hl && lr) hl.textContent = 'LAST REWRITE · ' + lr.name.toUpperCase() + ' · ' + ago(lr.lastDeployTime).toUpperCase();
   } catch (e) { upd.textContent = 'the chain did not answer: ' + e.message; if (!BOARD) rowsEl.innerHTML = `<div class="row err"><span>${esc(e.message)}</span></div>`; }
 }
 function renderBoard(enter) {
@@ -314,7 +316,7 @@ function stats() {
 }
 async function slotLoop() {
   const el = $('#stSlot');
-  const go = async () => { if (vis()) { try { const s = await api('/api/slot', 8000); countTo(el, s.slot, 1200); const hs = $('#hudSlot'); if (hs) hs.textContent = 'SLOT ' + fmt(s.slot); } catch (e) { } } setTimeout(go, 5000); };
+  const go = async () => { if (vis()) { try { const s = await api('/api/slot', 8000); if (window.__lastSlot && s.slot > window.__lastSlot) ekgBeats(Math.min(40, s.slot - window.__lastSlot)); window.__lastSlot = s.slot; countTo(el, s.slot, 1200); const hs = $('#hudSlot'); if (hs) hs.textContent = 'SLOT ' + fmt(s.slot); } catch (e) { } } setTimeout(go, 5000); };
   go();
 }
 
@@ -530,9 +532,69 @@ function buildTimeline() {
   }).join('');
 }
 
+/* ---------- ekg: one blip per new slot the chain actually produced ---------- */
+let EKGQ = [];
+function ekgBeats(n) { const t0 = performance.now(); for (let i = 0; i < n; i++) EKGQ.push(t0 + i * (4800 / n)); }
+function ekg() {
+  const cv = $('#ekg'); if (!cv) return; const c = cv.getContext('2d'); let W, H, dpr; const pts = [];
+  const size = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = r.width * dpr | 0; H = cv.height = r.height * dpr | 0; pts.length = 0; for (let x = 0; x < W; x += 2 * dpr) pts.push(0); };
+  size(); addEventListener('resize', size);
+  let blip = -1, last = 0;
+  const loop = now => { requestAnimationFrame(loop); if (!vis() || now - last < 16) return; last = now;
+    if (EKGQ.length && now >= EKGQ[0]) { EKGQ.shift(); blip = 0; }
+    let v = (Math.random() - .5) * .6;
+    if (blip >= 0) { const shape = [0, -.15, .25, -1, 1, -.35, .15, 0]; v = shape[blip] * H * .36 + v; blip++; if (blip >= shape.length) blip = -1; }
+    pts.push(v); pts.shift();
+    c.clearRect(0, 0, W, H); const mid = H / 2;
+    c.strokeStyle = '#141312'; c.lineWidth = dpr; c.beginPath(); c.moveTo(0, mid); c.lineTo(W, mid); c.stroke();
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(255,62,50,0)'); g.addColorStop(.75, 'rgba(255,62,50,.55)'); g.addColorStop(1, '#ff6b60');
+    c.strokeStyle = g; c.lineWidth = 1.4 * dpr; c.beginPath(); pts.forEach((p, i) => { const x = i * 2 * dpr; i ? c.lineTo(x, mid + p) : c.moveTo(x, mid + p); }); c.stroke();
+    c.fillStyle = '#ff3e32'; c.beginPath(); c.arc(W - 2 * dpr, mid + pts[pts.length - 1], 2.6 * dpr, 0, 7); c.fill();
+  };
+  requestAnimationFrame(loop);
+}
+
+/* ---------- spine: a crack grows down the page edge as you read ---------- */
+function spine() {
+  const sv = $('#spine'); if (!sv || RM || innerWidth < 1000) return;
+  const bg = $('.bg', sv), fg = $('.fg', sv), dot = $('circle', sv);
+  const build = () => { const H = innerHeight; let d = 'M11 0'; let y = 0; let x = 11; while (y < H) { y += 18 + Math.random() * 46; x = 4 + Math.random() * 14; d += ` L${x.toFixed(1)} ${Math.min(H, y).toFixed(1)}`; } bg.setAttribute('d', d); fg.setAttribute('d', d); sv.setAttribute('viewBox', `0 0 22 ${H}`); return fg.getTotalLength(); };
+  let L = build(); addEventListener('resize', () => { L = build(); on(); });
+  const on = () => { const h = document.documentElement.scrollHeight - innerHeight; const p = h > 0 ? scrollY / h : 0; fg.style.strokeDasharray = `${L} ${L}`; fg.style.strokeDashoffset = L * (1 - p); const pt = fg.getPointAtLength(L * p); dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y); };
+  addEventListener('scroll', on, { passive: true }); on();
+}
+
+/* ---------- rift: VOID in hash glyphs, torn apart as you scroll ---------- */
+async function rift() {
+  const sec = $('#rift'), cv = $('#riftCv'); if (!sec || !cv) return; try { await document.fonts.load('800 200px NR'); } catch (e) { } const c = cv.getContext('2d'); let W, H, dpr, cells = [], crack = [], fs, cw, ch, on = false;
+  const build = () => {
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2); W = cv.width = r.width * dpr | 0; H = cv.height = r.height * dpr | 0;
+    fs = (MOBILE ? 7 : 9.5) * dpr; cw = fs * .6; ch = fs * 1.15;
+    const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d');
+    const size = MOBILE ? Math.min(W * .3, H * .5) : Math.min(W * .27, H * .62); x.font = `800 ${size}px NR, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('VOID', W / 2, H / 2);
+    const img = x.getImageData(0, 0, W, H).data; cells = [];
+    // a jagged tear through the middle of the word
+    crack = []; let yy = -10; while (yy < H + 20) { crack.push([W / 2 + (Math.random() - .5) * W * .05 + (yy / H - .5) * W * .04, yy]); yy += H * (.05 + Math.random() * .07); }
+    const cx = y => { for (let i = 1; i < crack.length; i++) if (crack[i][1] >= y) { const [x0, y0] = crack[i - 1], [x1, y1] = crack[i]; return x0 + (x1 - x0) * (y - y0) / (y1 - y0); } return W / 2; };
+    for (let y = 0; y < H; y += ch) for (let xx = 0; xx < W; xx += cw) { const a = img[((y + ch / 2 | 0) * W + (xx + cw / 2 | 0)) * 4 + 3]; if (a > 120) { const side = xx + cw / 2 < cx(y + ch / 2) ? -1 : 1; cells.push({ x: xx, y, side, b: .35 + .65 * (1 - y / H) * (.6 + Math.random() * .4), ch: HEXC[Math.random() * 16 | 0] }); } }
+    sec.dataset.cx = 1; sec._cx = cx;
+  };
+  const draw = () => { if (!on) return; requestAnimationFrame(draw); if (!vis()) return;
+    const r = sec.getBoundingClientRect(); const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+    const e = p * p * (3 - 2 * p); const dx = e * W * .07, dy = e * H * .04;
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.font = `500 ${fs}px PM, monospace`; c.textBaseline = 'top';
+    for (let i = 0; i < 26; i++) { const q = cells[Math.random() * cells.length | 0]; if (q) q.ch = HEXC[Math.random() * 16 | 0]; }
+    for (const q of cells) { const g = 242 * q.b | 0; c.fillStyle = `rgb(${g},${g * .985 | 0},${g * .955 | 0})`; c.fillText(q.ch, q.x + q.side * dx, q.y - q.side * dy * .5); }
+    // the gap fills with red VOID as it opens
+    if (e > .02) { c.fillStyle = '#ff3e32'; let k = 0; for (let y = 0; y < H; y += ch) { const x0 = sec._cx(y + ch / 2); const n = Math.floor((dx * 2) / cw * .6); for (let j = 0; j < n; j++) { if (Math.random() < .35) continue; c.fillText('VOID'[(k++ + (performance.now() / 160 | 0)) % 4], x0 - dx * .6 + j * cw, y); } } }
+  };
+  build(); addEventListener('resize', build);
+  new IntersectionObserver(es => es.forEach(en => { const was = on; on = en.isIntersecting; if (on && !was) requestAnimationFrame(draw); })).observe(sec);
+}
+
 /* ---------- boot ---------- */
 async function boot() {
-  splitWords(); chrome(); rain(); trail(); observe(); band(); swapDemo(); lab(); checkUI(); apiUI(); anatomy(); hud();
+  splitWords(); chrome(); rain(); trail(); observe(); band(); swapDemo(); lab(); checkUI(); apiUI(); anatomy(); hud(); ekg(); spine();
   board(); setInterval(() => vis() && board(), 60000); slotLoop();
   let data = null; try { data = await (await fetch('/assets/data/mask.json')).json(); } catch (e) { }
   if (document.fonts && document.fonts.load) { try { await document.fonts.load('500 12px PM'); } catch (e) { } }
@@ -541,7 +603,8 @@ async function boot() {
     const end = new Mask($('#endCv'), data, { fill: .9, alpha: .55, cursor: false, flicker: 10 });
     new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? end.start() : end.stop())).observe($('#endCv'));
     intro(hero, () => { heroIn(); $('.hero-art').classList.add('scan'); });
-  } else { const b = $('#intro'); if (b) b.remove(); heroIn(); }
+    rift();
+  } else { const b = $('#intro'); if (b) b.remove(); heroIn(); rift(); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
