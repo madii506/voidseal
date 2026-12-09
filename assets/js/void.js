@@ -522,14 +522,19 @@ function buildTimeline() {
   const minL = Math.log(3600), maxL = Math.log(Math.max(86400 * 400, ...ages) * 1.25);
   const X = a => 3 + (Math.log(Math.max(3600, a)) - minL) / (maxL - minL) * 92;
   ticks.innerHTML = [[3600, '1 h'], [86400, '1 d'], [604800, '1 w'], [2592000, '1 mo'], [15552000, '6 mo'], [31536000, '1 y'], [63072000, '2 y'], [94608000, '3 y']].filter(([a]) => Math.log(a) < maxL).map(([a, l]) => `<div class="tl-tick" style="left:${X(a)}%"><span>${l}</span></div>`).join('');
-  const sorted = ok.map((p, i) => ({ p, x: X(ages[i]) })).sort((a, b) => a.x - b.x); const lv = [[], []];
-  dots.innerHTML = sorted.map((o, i) => {
-    const up = i % 2 === 0, side = up ? 0 : 1; let level = 0;
-    while (level < 3 && lv[side].some(([x, l]) => l === level && Math.abs(x - o.x) < 13)) level++;
-    lv[side].push([o.x, level]); const off = 30 + level * 36; const top = up ? 150 - off - 32 : 150 + off;
-    const cls = o.p.upgradeable ? 'up' : 'fr';
+  const sorted = ok.map((p, i) => ({ p, x: X(ages[i]) })).sort((a, b) => a.x - b.x);
+  const CW = Math.max(860, $('#tl').clientWidth); const AX = 190, LH = 36, LV = 4;
+  const used = [[], []].map(() => Array.from({ length: LV }, () => [])); // [side][level] -> [[x0,x1]]
+  const html = sorted.map((o, i) => {
+    const px = o.x / 100 * CW, w = Math.max(84, o.p.name.length * 9.2) + 12, x0 = px - w / 2, x1 = px + w / 2;
+    let best = null;
+    for (let lev = 0; lev < LV && !best; lev++) for (const side of (i % 2 ? [1, 0] : [0, 1])) { if (!used[side][lev].some(([a, b]) => x0 < b && x1 > a)) { best = [side, lev]; break; } }
+    if (!best) best = [i % 2, LV - 1];
+    const [side, lev] = best; used[side][lev].push([x0, x1]);
+    const up = side === 0, off = 28 + lev * LH, top = up ? AX - off - 32 : AX + off, cls = o.p.upgradeable ? 'up' : 'fr';
     return `<span class="tl-dot ${cls}" style="left:${o.x}%;transition-delay:${(.35 + i * .06).toFixed(2)}s;--h:${off - 8}px;--t:${up ? -(off - 2) : 8}px"></span><span class="tl-lab ${cls}" style="left:${o.x}%;top:${top}px;transition-delay:${(.6 + i * .06).toFixed(2)}s"><b>${esc(o.p.name)}</b>${ago(o.p.lastDeployTime)}</span>`;
-  }).join('');
+  });
+  dots.innerHTML = html.join('');
 }
 
 /* ---------- ekg: one blip per new slot the chain actually produced ---------- */
