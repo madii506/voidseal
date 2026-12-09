@@ -4,29 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VOID</title>
-<meta name="description" content="Every Solana program, sealed to its audit. VOID hashes a program's code, watches it every slot and breaks the seal when one byte changes.">
+<meta name="description" content="Every Solana program, sealed to its audit. One changed byte breaks the seal.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="VOID">
 <meta property="og:description" content="Every Solana program, sealed to its audit. One changed byte breaks the seal.">
-<meta property="og:image" content="/og.png">
+<meta property="og:image" content="https://voidseal.vercel.app/og.png">
+<meta property="og:url" content="https://voidseal.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://voidseal.vercel.app/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/plexmono-medium.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/void.css?v=1">
+<link rel="stylesheet" href="/assets/css/void.css?v=2">
 </head>
 <body>
 <div id="intro" aria-hidden="true"><canvas id="introCv"></canvas><button class="skip" type="button">skip</button></div>
 <canvas id="rain" aria-hidden="true"></canvas>
+<canvas id="trail" aria-hidden="true"></canvas>
 <div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
 <div id="progress" aria-hidden="true"></div>
 
 <header id="nav">
   <a class="brand" href="#top" aria-label="VOID home"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mk"/></svg><span>VOID</span></a>
   <nav class="links">
-    <a href="#problem">Why</a><a href="#seal">How it works</a><a href="#watch">Watch list</a><a href="#check">Check</a><a href="#api">API</a><a href="#faq">FAQ</a>
+    <a href="#why">Why</a><a href="#seal">Anatomy</a><a href="#keys">Keys</a><a href="#watch">Watch</a><a href="#check">Check</a><a href="#api">API</a>
   </nav>
   <a class="btn sm" href="#check">Check a program</a>
 </header>
@@ -34,118 +38,139 @@
 <main id="top">
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow" data-decrypt><i class="dot"></i>TAMPER SEALS FOR SOLANA PROGRAMS</p>
       <h1 class="h-xl"><span class="ln" data-words>Every Solana program,</span><span class="ln it" data-words>sealed to its audit.</span></h1>
-      <p class="lede rv">VOID hashes a program's code, watches it every slot and breaks the seal the moment one byte changes. Free, open, and no wallet needed.</p>
-      <div class="cta rv"><a class="btn" href="#check">Check a program</a><a class="btn ghost" href="#api">Read the API</a></div>
+      <div class="cta rv"><a class="btn" href="#check">Check a program</a><a class="btn ghost" href="#api">Open API</a></div>
       <dl class="stats rv">
         <div><dt>Solana slot</dt><dd id="stSlot">—</dd></div>
-        <div><dt>Programs watched</dt><dd id="stWatched">—</dd></div>
+        <div><dt>Watched</dt><dd id="stWatched">—</dd></div>
         <div><dt>Changed in 30d</dt><dd id="stChanged">—</dd></div>
-        <div><dt>Frozen for good</dt><dd id="stFrozen">—</dd></div>
+        <div><dt>Frozen</dt><dd id="stFrozen">—</dd></div>
       </dl>
     </div>
-    <div class="hero-art"><canvas id="maskCv" aria-label="A cracked mask drawn in hash characters"></canvas><p class="cap mono">sha256("void"), chained. the crack reads V-O-I-D.</p></div>
+    <div class="hero-art">
+      <div class="hud" aria-hidden="true">
+        <i class="c k1"></i><i class="c k2"></i><i class="c k3"></i><i class="c k4"></i>
+        <span class="h tlb mono"><b class="rec"></b>REC</span>
+        <span class="h trb mono" id="hudSlot">SLOT —</span>
+        <span class="h blb mono">CAM 01 · MAINNET</span>
+        <span class="h brb mono" id="hudClock">--:--:-- UTC</span>
+        <span class="cross x"></span><span class="cross y"></span>
+      </div>
+      <canvas id="maskCv" aria-label="A cracked mask drawn in hash characters"></canvas>
+    </div>
   </section>
 
   <div class="band" aria-hidden="true"><div class="track" id="band"></div></div>
 
-  <section id="problem" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>01 — WHY</p><h2 class="h2" data-words>An audit reads one version of the code.</h2></div>
-    <div class="split">
-      <div class="copy">
-        <p class="body rv">Most Solana programs are upgradeable. Whoever holds the upgrade key can deploy new code to the same address at any time. The app looks the same. The audit PDF still says passed.</p>
-        <p class="body rv">Nobody re-reads the code after that. VOID does, every slot, and tells you when the code you trusted is not the code that runs.</p>
-        <ul class="facts rv">
-          <li><b>Upgradeable</b><span>one key can replace the code</span></li>
-          <li><b>Frozen</b><span>the code can never change again</span></li>
-          <li><b>Sealed</b><span>VOID holds the hash you trusted</span></li>
-        </ul>
-      </div>
-      <div class="swap rv" id="swap" aria-label="Animation: new code deployed to the same address">
-        <div class="swap-top mono"><span>PROGRAM</span><b id="swapAddr">JUP6LkbZ…TaV4</b></div>
+  <section id="why" class="sec">
+    <div class="sec-head"><p class="num" data-decrypt>01 — WHY</p><h2 class="h2" data-words>One audit. One version.</h2></div>
+    <div class="why">
+      <div class="swap rv" id="swap" aria-label="New code deployed to the same address">
+        <div class="swap-top mono"><span>PROGRAM</span><b id="swapAddr">—</b></div>
         <div class="swap-code mono" id="swapCode"></div>
         <div class="swap-foot mono"><span class="tag ok" id="swapTag">AUDITED CODE</span><span id="swapHash">sha256 —</span></div>
-        <div class="swap-flash" id="swapFlash">NEW CODE DEPLOYED · SAME ADDRESS</div>
+        <div class="swap-flash" id="swapFlash">NEW CODE · SAME ADDRESS</div>
+      </div>
+      <ul class="chips3">
+        <li class="rv"><i class="ic up"></i><b>Upgradeable</b><span>one key rewrites it</span></li>
+        <li class="rv"><i class="ic fr"></i><b>Frozen</b><span>never changes again</span></li>
+        <li class="rv"><i class="ic se"></i><b>Sealed</b><span>VOID holds the hash</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="fissure" aria-hidden="true"><svg viewBox="0 0 1200 30" preserveAspectRatio="none"><path d="M0 15 L90 14 L130 19 L210 11 L260 16 L330 13 L372 22 L410 9 L470 15 L560 12 L600 18 L640 6 L700 16 L790 12 L835 20 L880 10 L960 15 L1010 13 L1060 21 L1110 12 L1200 15"/></svg></div>
+
+  <section id="seal" class="sec">
+    <div class="sec-head"><p class="num" data-decrypt>02 — ANATOMY</p><h2 class="h2" data-words>Anatomy of a seal.</h2></div>
+    <div class="anat rv" id="anat">
+      <div class="an-node" data-k="0"><span class="an-k">PROGRAM</span><b class="an-v mono" id="anProg">—</b><small class="mono">36 bytes</small></div>
+      <div class="an-link"><i></i></div>
+      <div class="an-node" data-k="1"><span class="an-k">PROGRAM DATA</span><div class="an-hdr mono"><span>slot</span><span>key</span><span class="cd">code</span></div><small class="mono" id="anPd">—</small></div>
+      <div class="an-link"><i></i></div>
+      <div class="an-node" data-k="2"><span class="an-k">CODE</span><div class="an-bytes mono" id="anBytes">7f 45 4c 46</div><small class="mono" id="anSize">—</small></div>
+      <div class="an-link"><i></i></div>
+      <div class="an-node" data-k="3"><span class="an-k">SHA-256</span><div class="an-h mono" id="anH">—</div></div>
+      <div class="an-link"><i></i></div>
+      <div class="an-node seal" data-k="4"><span class="an-k">SEAL</span><div class="an-ring"><svg viewBox="0 0 100 100"><use href="#mk"/></svg></div><b class="mono" id="anSealT">—</b></div>
+    </div>
+    <p class="an-note mono rv">live · Jupiter v6 · mainnet</p>
+    <div class="lab rv" id="lab">
+      <div class="lab-l"><p class="lab-k mono">CODE · tap a byte</p><div class="bytes mono" id="bytes"></div></div>
+      <div class="lab-r">
+        <p class="lab-k mono">SHA-256 · live</p>
+        <div class="hash mono" id="labHash">—</div>
+        <div class="lab-seal" id="labSeal"><span class="ring"></span><b>SEALED</b></div>
+        <p class="lab-diff mono" id="labDiff">0 / 64 changed</p>
+        <div class="lab-btns"><button class="btn sm" id="labFlip" type="button">Flip a byte</button><button class="btn sm ghost" id="labReset" type="button">Restore</button></div>
       </div>
     </div>
   </section>
 
-  <section id="seal" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>02 — HOW A SEAL WORKS</p><h2 class="h2" data-words>Flip one byte. Watch the seal break.</h2></div>
-    <div class="steps">
-      <div class="step rv"><span class="mono">01</span><h3>Hashed at audit</h3><p>The program's code is read from the chain and run through SHA-256. That 64-character fingerprint is the seal.</p></div>
-      <div class="step rv"><span class="mono">02</span><h3>Watched every slot</h3><p>VOID reads the program again and again. A new deploy changes the deploy slot and the fingerprint.</p></div>
-      <div class="step rv"><span class="mono">03</span><h3>Broken by one byte</h3><p>Change a single byte and the hash changes completely. The seal turns VOID and everyone can see it.</p></div>
-    </div>
-    <div class="lab rv" id="lab">
-      <div class="lab-l">
-        <p class="lab-k mono">CODE BYTES · click any byte to change it</p>
-        <div class="bytes mono" id="bytes"></div>
-      </div>
-      <div class="lab-r">
-        <p class="lab-k mono">SHA-256 · computed live in your browser</p>
-        <div class="hash mono" id="labHash">—</div>
-        <div class="lab-seal" id="labSeal"><span class="ring"></span><b>SEALED</b></div>
-        <p class="lab-diff mono" id="labDiff">0 of 64 hash characters changed</p>
-        <div class="lab-btns"><button class="btn sm" id="labFlip" type="button">Flip a random byte</button><button class="btn sm ghost" id="labReset" type="button">Restore</button></div>
-      </div>
-    </div>
+  <div class="fissure" aria-hidden="true"><svg viewBox="0 0 1200 30" preserveAspectRatio="none"><path d="M0 14 L70 17 L140 10 L190 15 L250 12 L300 23 L350 11 L430 16 L480 8 L540 15 L610 13 L660 20 L720 9 L780 15 L850 12 L900 18 L950 7 L1030 15 L1090 12 L1140 19 L1200 14"/></svg></div>
+
+  <section id="keys" class="sec">
+    <div class="sec-head"><p class="num" data-decrypt>03 — KEYS</p><h2 class="h2" data-words>Who holds the keys.</h2></div>
+    <div class="keys rv"><canvas id="keysCv"></canvas><div class="keys-tip mono" id="keysTip" hidden></div></div>
+    <div class="keys-leg mono rv"><span><i class="k"></i>upgrade key</span><span><i class="p"></i>program</span><span><i class="f"></i>frozen</span><b id="keysCap">reading the chain…</b></div>
+  </section>
+
+  <section id="time" class="sec">
+    <div class="sec-head"><p class="num" data-decrypt>04 — TIMELINE</p><h2 class="h2" data-words>Last rewritten.</h2></div>
+    <div class="tlwrap rv"><div class="tl" id="tl"><div class="tl-axis"></div><span class="tl-now mono">NOW</span><div id="tlTicks"></div><div id="tlDots"></div></div></div>
   </section>
 
   <section id="watch" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>03 — WATCH LIST</p><h2 class="h2" data-words>Who can still change the code you use.</h2></div>
-    <p class="body rv sub">Live from Solana mainnet. Every row is read from the chain: when the code was last deployed and which key can deploy again.</p>
+    <div class="sec-head"><p class="num" data-decrypt>05 — WATCH LIST</p><h2 class="h2" data-words>Watch list.</h2></div>
     <div class="filters rv" id="filters">
-      <button class="chip on" data-f="all" type="button">All</button><button class="chip" data-f="up" type="button">Upgradeable</button><button class="chip" data-f="frozen" type="button">Frozen</button><button class="chip" data-f="recent" type="button">Changed in 30 days</button>
+      <button class="chip on" data-f="all" type="button">All</button><button class="chip" data-f="up" type="button">Upgradeable</button><button class="chip" data-f="frozen" type="button">Frozen</button><button class="chip" data-f="recent" type="button">30 days</button>
       <span class="upd mono" id="boardUpd">reading the chain…</span>
     </div>
     <div class="board" id="board">
-      <div class="row head mono"><span>Program</span><span>Code can change?</span><span>Last deploy</span><span>Size</span><span>Your seal</span></div>
+      <div class="row head mono"><span>Program</span><span>Can change?</span><span>Last deploy</span><span class="sz">Size</span><span>Your seal</span></div>
       <div class="scan" aria-hidden="true"></div>
       <div id="boardRows"></div>
     </div>
   </section>
 
+  <div class="fissure" aria-hidden="true"><svg viewBox="0 0 1200 30" preserveAspectRatio="none"><path d="M0 16 L80 12 L150 18 L220 9 L280 15 L340 13 L390 21 L450 10 L520 16 L590 12 L640 19 L700 8 L760 15 L820 13 L880 22 L930 11 L1000 16 L1070 12 L1120 18 L1200 15"/></svg></div>
+
   <section id="check" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>04 — CHECK A PROGRAM</p><h2 class="h2" data-words>Seal anything on Solana.</h2></div>
+    <div class="sec-head"><p class="num" data-decrypt>06 — CHECK</p><h2 class="h2" data-words>Seal anything.</h2></div>
     <form class="check rv" id="checkForm" autocomplete="off">
-      <input id="checkIn" class="mono" spellcheck="false" placeholder="Paste a program address" aria-label="Program address">
+      <input id="checkIn" class="mono" spellcheck="false" placeholder="Program address" aria-label="Program address">
       <button class="btn" type="submit">Check</button>
     </form>
-    <div class="quick rv mono">try <button type="button" data-p="JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4">Jupiter</button><button type="button" data-p="6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P">pump.fun</button><button type="button" data-p="TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA">SPL Token</button></div>
+    <div class="quick rv mono"><button type="button" data-p="JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4">Jupiter</button><button type="button" data-p="6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P">pump.fun</button><button type="button" data-p="TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA">SPL Token</button></div>
     <div class="result" id="result" hidden></div>
     <div class="mine rv" id="mine">
-      <div class="mine-h"><p class="mono">YOUR SEALS · kept in this browser, re-checked while this page is open</p><span class="mono" id="mineUpd"></span></div>
-      <div id="mineRows"><p class="empty mono">No seals yet. Check a program and press Seal.</p></div>
+      <div class="mine-h"><p class="mono">YOUR SEALS</p><span class="mono" id="mineUpd"></span></div>
+      <div id="mineRows"><p class="empty mono">None yet.</p></div>
     </div>
   </section>
 
   <section id="api" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>05 — ONE OPEN API</p><h2 class="h2" data-words>Every seal, one GET away.</h2></div>
-    <p class="body rv sub">No key, no account, CORS open. Put a seal check in your wallet, your bot or your app.</p>
+    <div class="sec-head"><p class="num" data-decrypt>07 — API</p><h2 class="h2" data-words>One open API.</h2></div>
     <div class="api rv">
       <div class="eps mono">
-        <button class="ep on" data-ep="/api/seal?program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4" type="button"><b>GET</b> /api/seal?program=<i>address</i><span>code hash, last deploy, authority</span></button>
-        <button class="ep" data-ep="/api/seal?program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4&amp;head=1" type="button"><b>GET</b> /api/seal?program=<i>address</i>&amp;head=1<span>fast: deploy slot and authority only</span></button>
-        <button class="ep" data-ep="/api/board" type="button"><b>GET</b> /api/board<span>the whole watch list</span></button>
-        <button class="ep" data-ep="/api/slot" type="button"><b>GET</b> /api/slot<span>current Solana slot</span></button>
+        <button class="ep on" data-ep="/api/seal?program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4" type="button"><b>GET</b> /api/seal?program=<i>address</i><span>hash · deploy · key</span></button>
+        <button class="ep" data-ep="/api/seal?program=JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4&amp;head=1" type="button"><b>GET</b> /api/seal?…&amp;head=1<span>deploy · key, fast</span></button>
+        <button class="ep" data-ep="/api/board" type="button"><b>GET</b> /api/board<span>watch list</span></button>
+        <button class="ep" data-ep="/api/slot" type="button"><b>GET</b> /api/slot<span>current slot</span></button>
       </div>
       <div class="term">
         <div class="term-h mono"><span></span><span></span><span></span><b id="termUrl">curl /api/seal</b><button class="btn sm" id="termRun" type="button">Run</button></div>
-        <pre class="mono" id="termOut">Press Run to call the live API.</pre>
+        <pre class="mono" id="termOut">no key · CORS open · press Run</pre>
       </div>
     </div>
   </section>
 
   <section id="faq" class="sec">
-    <div class="sec-head"><p class="num" data-decrypt>06 — FAQ</p><h2 class="h2" data-words>What a seal is, and what it is not.</h2></div>
+    <div class="sec-head"><p class="num" data-decrypt>08 — FAQ</p></div>
     <div class="faq">
-      <details class="rv"><summary>What does a seal prove?</summary><p>That the code running at an address is byte for byte the code that was sealed. If the hash still matches, nothing was redeployed.</p></details>
-      <details class="rv"><summary>Is VOID an audit?</summary><p>No. A seal does not say the code is safe. It says the code has not changed since someone you trust looked at it.</p></details>
-      <details class="rv"><summary>Who can break a seal?</summary><p>Only the holder of the program's upgrade authority, by deploying new code. Frozen programs have no authority, so their seal can never break.</p></details>
-      <details class="rv"><summary>Where are my seals stored?</summary><p>In this browser only. Nothing is sent anywhere except the program address you check. Clear your browser data and they are gone.</p></details>
-      <details class="rv"><summary>How is the hash made?</summary><p>SHA-256 of the program's executable bytes with the trailing zero padding removed, the same way solana-verify hashes on-chain programs, so you can compare it with a verified build.</p></details>
+      <details class="rv"><summary>Is VOID an audit?</summary><p>No. A seal says the code has not changed. Not that it is safe.</p></details>
+      <details class="rv"><summary>Who can break a seal?</summary><p>Only the upgrade key, by deploying new code. Frozen programs can never break.</p></details>
+      <details class="rv"><summary>Where are my seals?</summary><p>In this browser. Nothing else is stored.</p></details>
     </div>
   </section>
 
@@ -157,7 +182,7 @@
 </main>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mk" viewBox="0 0 100 100"><clipPath id="mkc"><path d="M50.00 5.28 L52.18 5.38 L54.36 5.66 L56.51 6.14 L58.62 6.80 L60.68 7.65 L62.69 8.68 L64.63 9.89 L66.48 11.27 L68.25 12.82 L69.92 14.52 L71.49 16.38 L72.94 18.38 L74.27 20.51 L75.48 22.78 L76.56 25.15 L77.50 27.64 L78.31 30.22 L78.98 32.89 L79.51 35.63 L79.90 38.43 L80.16 41.28 L80.27 44.16 L80.25 47.08 L80.10 50.00 L79.82 52.92 L79.41 55.84 L78.89 58.72 L78.25 61.57 L77.49 64.37 L76.64 67.11 L75.68 69.78 L74.63 72.36 L73.50 74.85 L72.28 77.22 L70.99 79.49 L69.63 81.62 L68.20 83.62 L66.72 85.48 L65.19 87.18 L63.62 88.73 L62.00 90.11 L60.35 91.32 L58.67 92.35 L56.96 93.20 L55.24 93.86 L53.50 94.34 L51.75 94.62 L50.00 94.72 L48.25 94.62 L46.50 94.34 L44.76 93.86 L43.04 93.20 L41.33 92.35 L39.65 91.32 L38.00 90.11 L36.38 88.73 L34.81 87.18 L33.28 85.48 L31.80 83.62 L30.37 81.62 L29.01 79.49 L27.72 77.22 L26.50 74.85 L25.37 72.36 L24.32 69.78 L23.36 67.11 L22.51 64.37 L21.75 61.57 L21.11 58.72 L20.59 55.84 L20.18 52.92 L19.90 50.00 L19.75 47.08 L19.73 44.16 L19.84 41.28 L20.10 38.43 L20.49 35.63 L21.02 32.89 L21.69 30.22 L22.50 27.64 L23.44 25.15 L24.52 22.78 L25.73 20.51 L27.06 18.38 L28.51 16.38 L30.08 14.52 L31.75 12.82 L33.52 11.27 L35.37 9.89 L37.31 8.68 L39.32 7.65 L41.38 6.80 L43.49 6.14 L45.64 5.66 L47.82 5.38 Z"/></clipPath><path fill="currentColor" fill-rule="evenodd" d="M50.00 5.28 L52.18 5.38 L54.36 5.66 L56.51 6.14 L58.62 6.80 L60.68 7.65 L62.69 8.68 L64.63 9.89 L66.48 11.27 L68.25 12.82 L69.92 14.52 L71.49 16.38 L72.94 18.38 L74.27 20.51 L75.48 22.78 L76.56 25.15 L77.50 27.64 L78.31 30.22 L78.98 32.89 L79.51 35.63 L79.90 38.43 L80.16 41.28 L80.27 44.16 L80.25 47.08 L80.10 50.00 L79.82 52.92 L79.41 55.84 L78.89 58.72 L78.25 61.57 L77.49 64.37 L76.64 67.11 L75.68 69.78 L74.63 72.36 L73.50 74.85 L72.28 77.22 L70.99 79.49 L69.63 81.62 L68.20 83.62 L66.72 85.48 L65.19 87.18 L63.62 88.73 L62.00 90.11 L60.35 91.32 L58.67 92.35 L56.96 93.20 L55.24 93.86 L53.50 94.34 L51.75 94.62 L50.00 94.72 L48.25 94.62 L46.50 94.34 L44.76 93.86 L43.04 93.20 L41.33 92.35 L39.65 91.32 L38.00 90.11 L36.38 88.73 L34.81 87.18 L33.28 85.48 L31.80 83.62 L30.37 81.62 L29.01 79.49 L27.72 77.22 L26.50 74.85 L25.37 72.36 L24.32 69.78 L23.36 67.11 L22.51 64.37 L21.75 61.57 L21.11 58.72 L20.59 55.84 L20.18 52.92 L19.90 50.00 L19.75 47.08 L19.73 44.16 L19.84 41.28 L20.10 38.43 L20.49 35.63 L21.02 32.89 L21.69 30.22 L22.50 27.64 L23.44 25.15 L24.52 22.78 L25.73 20.51 L27.06 18.38 L28.51 16.38 L30.08 14.52 L31.75 12.82 L33.52 11.27 L35.37 9.89 L37.31 8.68 L39.32 7.65 L41.38 6.80 L43.49 6.14 L45.64 5.66 L47.82 5.38 Z M71.19 42.47 L71.09 42.35 L70.80 42.08 L70.32 41.69 L69.67 41.23 L68.86 40.75 L67.91 40.30 L66.84 39.93 L65.69 39.68 L64.48 39.57 L63.23 39.64 L61.99 39.87 L60.77 40.27 L59.62 40.79 L58.56 41.42 L57.61 42.10 L56.80 42.77 L56.14 43.39 L55.67 43.89 L55.37 44.24 L55.28 44.38 L55.37 44.45 L55.67 44.64 L56.14 44.90 L56.80 45.20 L57.61 45.51 L58.56 45.79 L59.62 46.01 L60.77 46.15 L61.99 46.18 L63.23 46.09 L64.48 45.88 L65.69 45.56 L66.84 45.14 L67.91 44.67 L68.86 44.16 L69.67 43.65 L70.32 43.19 L70.80 42.82 L71.09 42.57 Z M44.72 44.38 L44.63 44.24 L44.33 43.89 L43.86 43.39 L43.20 42.77 L42.39 42.10 L41.44 41.42 L40.38 40.79 L39.23 40.27 L38.01 39.87 L36.77 39.64 L35.52 39.57 L34.31 39.68 L33.16 39.93 L32.09 40.30 L31.14 40.75 L30.33 41.23 L29.68 41.69 L29.20 42.08 L28.91 42.35 L28.81 42.47 L28.91 42.57 L29.20 42.82 L29.68 43.19 L30.33 43.65 L31.14 44.16 L32.09 44.67 L33.16 45.14 L34.31 45.56 L35.52 45.88 L36.77 46.09 L38.01 46.18 L39.23 46.15 L40.38 46.01 L41.44 45.79 L42.39 45.51 L43.20 45.20 L43.86 44.90 L44.33 44.64 L44.63 44.45 Z"/><polyline clip-path="url(#mkc)" points="56.02 1.70 53.61 14.22 55.72 22.27 51.51 30.77 53.01 36.58 49.40 42.40 45.18 48.21 46.39 52.68 40.07 58.94 40.97 64.76 34.95 72.36 36.15 77.73 29.53 86.67 24.11 98.30" fill="none" stroke="#ff3e32" stroke-width="6"/></symbol></defs></svg>
-<script src="/assets/js/config.js?v=1"></script>
-<script src="/assets/js/void.js?v=1"></script>
+<script src="/assets/js/config.js?v=2"></script>
+<script src="/assets/js/void.js?v=2"></script>
 </body>
 </html>
