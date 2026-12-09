@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/plexmono-medium.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/void.css?v=2">
+<link rel="stylesheet" href="/assets/css/void.css?v=3">
 </head>
 <body>
 <div id="intro" aria-hidden="true"><canvas id="introCv"></canvas><button class="skip" type="button">skip</button></div>
@@ -26,6 +26,7 @@
 <div class="grain" aria-hidden="true"></div>
 <div class="vignette" aria-hidden="true"></div>
 <div id="progress" aria-hidden="true"></div>
+<svg id="spine" aria-hidden="true" preserveAspectRatio="none"><path class="bg"/><path class="fg"/><circle r="3.5"/></svg>
 
 <header id="nav">
   <a class="brand" href="#top" aria-label="VOID home"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mk"/></svg><span>VOID</span></a>
@@ -52,7 +53,7 @@
         <i class="c k1"></i><i class="c k2"></i><i class="c k3"></i><i class="c k4"></i>
         <span class="h tlb mono"><b class="rec"></b>REC</span>
         <span class="h trb mono" id="hudSlot">SLOT —</span>
-        <span class="h blb mono">CAM 01 · MAINNET</span>
+        <span class="h blb mono" id="hudLast">CAM 01 · MAINNET</span>
         <span class="h brb mono" id="hudClock">--:--:-- UTC</span>
         <span class="cross x"></span><span class="cross y"></span>
       </div>
@@ -60,6 +61,7 @@
     </div>
   </section>
 
+  <canvas id="ekg" aria-hidden="true"></canvas>
   <div class="band" aria-hidden="true"><div class="track" id="band"></div></div>
 
   <section id="why" class="sec">
@@ -174,6 +176,8 @@
     </div>
   </section>
 
+  <section class="rift" id="rift" aria-hidden="true"><div class="rift-in"><canvas id="riftCv"></canvas></div></section>
+
   <section class="end">
     <canvas id="endCv" aria-hidden="true"></canvas>
     <h2 class="h-xl c"><span class="ln" data-words>Seal what you trust.</span></h2>
@@ -182,7 +186,7 @@
 </main>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="mk" viewBox="0 0 100 100"><clipPath id="mkc"><path d="M50.00 5.28 L52.18 5.38 L54.36 5.66 L56.51 6.14 L58.62 6.80 L60.68 7.65 L62.69 8.68 L64.63 9.89 L66.48 11.27 L68.25 12.82 L69.92 14.52 L71.49 16.38 L72.94 18.38 L74.27 20.51 L75.48 22.78 L76.56 25.15 L77.50 27.64 L78.31 30.22 L78.98 32.89 L79.51 35.63 L79.90 38.43 L80.16 41.28 L80.27 44.16 L80.25 47.08 L80.10 50.00 L79.82 52.92 L79.41 55.84 L78.89 58.72 L78.25 61.57 L77.49 64.37 L76.64 67.11 L75.68 69.78 L74.63 72.36 L73.50 74.85 L72.28 77.22 L70.99 79.49 L69.63 81.62 L68.20 83.62 L66.72 85.48 L65.19 87.18 L63.62 88.73 L62.00 90.11 L60.35 91.32 L58.67 92.35 L56.96 93.20 L55.24 93.86 L53.50 94.34 L51.75 94.62 L50.00 94.72 L48.25 94.62 L46.50 94.34 L44.76 93.86 L43.04 93.20 L41.33 92.35 L39.65 91.32 L38.00 90.11 L36.38 88.73 L34.81 87.18 L33.28 85.48 L31.80 83.62 L30.37 81.62 L29.01 79.49 L27.72 77.22 L26.50 74.85 L25.37 72.36 L24.32 69.78 L23.36 67.11 L22.51 64.37 L21.75 61.57 L21.11 58.72 L20.59 55.84 L20.18 52.92 L19.90 50.00 L19.75 47.08 L19.73 44.16 L19.84 41.28 L20.10 38.43 L20.49 35.63 L21.02 32.89 L21.69 30.22 L22.50 27.64 L23.44 25.15 L24.52 22.78 L25.73 20.51 L27.06 18.38 L28.51 16.38 L30.08 14.52 L31.75 12.82 L33.52 11.27 L35.37 9.89 L37.31 8.68 L39.32 7.65 L41.38 6.80 L43.49 6.14 L45.64 5.66 L47.82 5.38 Z"/></clipPath><path fill="currentColor" fill-rule="evenodd" d="M50.00 5.28 L52.18 5.38 L54.36 5.66 L56.51 6.14 L58.62 6.80 L60.68 7.65 L62.69 8.68 L64.63 9.89 L66.48 11.27 L68.25 12.82 L69.92 14.52 L71.49 16.38 L72.94 18.38 L74.27 20.51 L75.48 22.78 L76.56 25.15 L77.50 27.64 L78.31 30.22 L78.98 32.89 L79.51 35.63 L79.90 38.43 L80.16 41.28 L80.27 44.16 L80.25 47.08 L80.10 50.00 L79.82 52.92 L79.41 55.84 L78.89 58.72 L78.25 61.57 L77.49 64.37 L76.64 67.11 L75.68 69.78 L74.63 72.36 L73.50 74.85 L72.28 77.22 L70.99 79.49 L69.63 81.62 L68.20 83.62 L66.72 85.48 L65.19 87.18 L63.62 88.73 L62.00 90.11 L60.35 91.32 L58.67 92.35 L56.96 93.20 L55.24 93.86 L53.50 94.34 L51.75 94.62 L50.00 94.72 L48.25 94.62 L46.50 94.34 L44.76 93.86 L43.04 93.20 L41.33 92.35 L39.65 91.32 L38.00 90.11 L36.38 88.73 L34.81 87.18 L33.28 85.48 L31.80 83.62 L30.37 81.62 L29.01 79.49 L27.72 77.22 L26.50 74.85 L25.37 72.36 L24.32 69.78 L23.36 67.11 L22.51 64.37 L21.75 61.57 L21.11 58.72 L20.59 55.84 L20.18 52.92 L19.90 50.00 L19.75 47.08 L19.73 44.16 L19.84 41.28 L20.10 38.43 L20.49 35.63 L21.02 32.89 L21.69 30.22 L22.50 27.64 L23.44 25.15 L24.52 22.78 L25.73 20.51 L27.06 18.38 L28.51 16.38 L30.08 14.52 L31.75 12.82 L33.52 11.27 L35.37 9.89 L37.31 8.68 L39.32 7.65 L41.38 6.80 L43.49 6.14 L45.64 5.66 L47.82 5.38 Z M71.19 42.47 L71.09 42.35 L70.80 42.08 L70.32 41.69 L69.67 41.23 L68.86 40.75 L67.91 40.30 L66.84 39.93 L65.69 39.68 L64.48 39.57 L63.23 39.64 L61.99 39.87 L60.77 40.27 L59.62 40.79 L58.56 41.42 L57.61 42.10 L56.80 42.77 L56.14 43.39 L55.67 43.89 L55.37 44.24 L55.28 44.38 L55.37 44.45 L55.67 44.64 L56.14 44.90 L56.80 45.20 L57.61 45.51 L58.56 45.79 L59.62 46.01 L60.77 46.15 L61.99 46.18 L63.23 46.09 L64.48 45.88 L65.69 45.56 L66.84 45.14 L67.91 44.67 L68.86 44.16 L69.67 43.65 L70.32 43.19 L70.80 42.82 L71.09 42.57 Z M44.72 44.38 L44.63 44.24 L44.33 43.89 L43.86 43.39 L43.20 42.77 L42.39 42.10 L41.44 41.42 L40.38 40.79 L39.23 40.27 L38.01 39.87 L36.77 39.64 L35.52 39.57 L34.31 39.68 L33.16 39.93 L32.09 40.30 L31.14 40.75 L30.33 41.23 L29.68 41.69 L29.20 42.08 L28.91 42.35 L28.81 42.47 L28.91 42.57 L29.20 42.82 L29.68 43.19 L30.33 43.65 L31.14 44.16 L32.09 44.67 L33.16 45.14 L34.31 45.56 L35.52 45.88 L36.77 46.09 L38.01 46.18 L39.23 46.15 L40.38 46.01 L41.44 45.79 L42.39 45.51 L43.20 45.20 L43.86 44.90 L44.33 44.64 L44.63 44.45 Z"/><polyline clip-path="url(#mkc)" points="56.02 1.70 53.61 14.22 55.72 22.27 51.51 30.77 53.01 36.58 49.40 42.40 45.18 48.21 46.39 52.68 40.07 58.94 40.97 64.76 34.95 72.36 36.15 77.73 29.53 86.67 24.11 98.30" fill="none" stroke="#ff3e32" stroke-width="6"/></symbol></defs></svg>
-<script src="/assets/js/config.js?v=2"></script>
-<script src="/assets/js/void.js?v=2"></script>
+<script src="/assets/js/config.js?v=3"></script>
+<script src="/assets/js/void.js?v=3"></script>
 </body>
 </html>
