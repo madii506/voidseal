@@ -94,7 +94,13 @@ async function readProgram(id, head) {
 
 // unix time of a slot; falls back to an estimate from the current slot (~0.4 s per slot), flagged as estimated
 async function slotTime(slot, nowSlot) {
-  try { const t = await rpc('getBlockTime', [slot], 6000); if (typeof t === 'number') return { time: t, estimated: false }; } catch (e) { }
+  for (const url of RPCS) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBlockTime', params: [slot] }), signal: ctl.signal });
+      if (r.ok) { const j = await r.json(); if (typeof j.result === 'number') return { time: j.result, estimated: false }; }
+    } catch (e) { } finally { clearTimeout(t); }
+  }
   if (nowSlot) return { time: Math.round(Date.now() / 1000 - (nowSlot - slot) * 0.4), estimated: true };
   return { time: null, estimated: true };
 }
